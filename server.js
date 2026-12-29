@@ -75,37 +75,49 @@ const handleDisconnect = (socket) => {
   console.log(`User disconnected: ${socket.id}`);
 };
 
+// Register a handler that ignores events without an object payload. An error
+// thrown in a socket handler is uncaught, so it would stop the server for everyone.
+const onEvent = (socket, event, handler) => {
+  socket.on(event, (data) => {
+    if (typeof data !== "object" || data === null) {
+      console.warn(`Ignored malformed "${event}" event from ${socket.id}`);
+      return;
+    }
+    handler(data);
+  });
+};
+
 io.on("connection", (socket) => {
   console.log(`[connection] connected with user: ${socket.id}`);
 
-  socket.on("joinRoom", (data) => handleJoinRoom(socket, data));
+  onEvent(socket, "joinRoom", (data) => handleJoinRoom(socket, data));
 
-  socket.on("mouse-move", (data) => {
+  onEvent(socket, "mouse-move", (data) => {
     const { room_id, x, y, scrollx, scrolly } = data;
     socket
       .to(room_id)
       .emit("mouse-move", { socket_id: socket.id, x, y, scrollx, scrolly });
   });
 
-  socket.on("new-block-added", (data) => {
+  onEvent(socket, "new-block-added", (data) => {
     const { room_id, update } = data;
     socket.to(room_id).emit("new-block-added", update);
     console.log(`User ${socket.id} sent the changes in room ${room_id}`);
   });
 
-  socket.on("new-block-deleted", (data) => {
+  onEvent(socket, "new-block-deleted", (data) => {
     const { room_id, update } = data;
     socket.to(room_id).emit("new-block-deleted", update);
     console.log(`User ${socket.id} deleted the block in room ${room_id}`);
   });
 
-  socket.on("block-moved/connected/disconnected", (data) => {
+  onEvent(socket, "block-moved/connected/disconnected", (data) => {
     const { room_id, update } = data;
     socket.to(room_id).emit("block-moved/connected/disconnected", update);
     console.log(`User ${socket.id} changed the block in room ${room_id}`);
   });
 
-  socket.on("block-value-updated", (data) => {
+  onEvent(socket, "block-value-updated", (data) => {
     const { room_id, update } = data;
     socket.to(room_id).emit("block-value-updated", update);
     console.log(
@@ -113,7 +125,7 @@ io.on("connection", (socket) => {
     );
   });
 
-  socket.on("exit-collaboration", ({ room_id }) => {
+  onEvent(socket, "exit-collaboration", ({ room_id }) => {
     if (rooms.has(room_id)) {
       const room = rooms.get(room_id);
       const usersArray = Array.from(room).map(([id, name]) => id);

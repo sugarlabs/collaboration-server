@@ -19,3 +19,8 @@
 3. run `docker build -t collaboration-server .` in the root folder.
 4. Once the build process is completed, run `docker-compose up` in the root folder.
 5. Congrats! You socket server is running on PORT `8080`
+
+
+## How to run the tests
+
+Run `npm install`, then `npm test`.
