@@ -53,7 +53,7 @@ const handleJoinRoom = (socket, { room_id, name }) => {
 
   socket.emit(
     "existing-cursor",
-    Array.from(room).map((id) => ({ id }))
+    Array.from(room.keys()).map((id) => ({ id }))
   );
 
   socket.to(room_id).emit("new-cursor", { id: socket.id });
