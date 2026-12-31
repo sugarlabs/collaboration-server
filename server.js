@@ -117,10 +117,10 @@ io.on("connection", (socket) => {
 
   PROJECT_EVENTS.forEach((event) => {
     onEvent(socket, event, ({ room_id, update }) => {
-      // Only keep projects of rooms the user is in, so they are removed with the room
-      if (rooms.get(room_id)?.has(socket.id)) {
-        projects.set(room_id, update);
-      }
+      // Only users in a room can change its project. Passing on a change that is not
+      // kept would give the users in the room a different project than late joiners.
+      if (!rooms.get(room_id)?.has(socket.id)) return;
+      projects.set(room_id, update);
       socket.to(room_id).emit(event, update);
       console.log(`User ${socket.id} sent "${event}" in room ${room_id}`);
     });

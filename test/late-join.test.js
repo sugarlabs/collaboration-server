@@ -78,13 +78,23 @@ test("a project is removed when the last user leaves", { timeout: 5000 }, async 
   assert.deepEqual(await projectsOnJoin(server, "room"), []);
 });
 
-test("a user outside a room cannot set its project", { timeout: 5000 }, async (t) => {
-  const server = await start(t);
-  const bob = await server.join("room", "Bob");
-  const stranger = await server.connect();
+for (const event of PROJECT_EVENTS) {
+  test(`"${event}" from outside a room changes nothing in it`, { timeout: 5000 }, async (t) => {
+    const server = await start(t);
+    const alice = await server.join("room", "Alice");
+    const bob = await server.join("room", "Bob");
+    const stranger = await server.join("other-room", "Stranger");
+    const seenByBob = [];
+    PROJECT_EVENTS.forEach((name) => bob.on(name, (update) => seenByBob.push(update)));
 
-  stranger.emit("new-block-added", { room_id: "room", update: "stranger" });
-  await once(bob, "new-block-added");
+    alice.emit("new-block-added", { room_id: "room", update: "project" });
+    await once(bob, "new-block-added");
+    stranger.emit(event, { room_id: "room", update: "stranger" });
+    // The server handles this after the project event, so Bob has received both by then.
+    stranger.emit("mouse-move", { room_id: "room", x: 1, y: 1 });
+    await once(bob, "mouse-move");
 
-  assert.deepEqual(await projectsOnJoin(server, "room"), []);
-});
+    assert.deepEqual(seenByBob, ["project"]);
+    assert.deepEqual(await projectsOnJoin(server, "room"), ["project"]);
+  });
+}
