@@ -61,17 +61,29 @@ const handleJoinRoom = (socket, { room_id, name }) => {
   console.log(`User ${socket.id} joined room ${room_id}`);
 };
 
+const leaveRoom = (socket, room_id) => {
+  const room = rooms.get(room_id);
+  if (!room?.delete(socket.id)) return;
+
+  socket.leave(room_id);
+  io.to(room_id).emit("remove-cursor", socket.id);
+  if (room.size === 0) {
+    rooms.delete(room_id);
+    console.log(`Room ${room_id} has been removed`);
+  }
+};
+
+const handleExit = (socket, room_id) => {
+  const room = rooms.get(room_id);
+  if (!room) return;
+
+  socket.emit("exit-collaboration", Array.from(room.keys()));
+  leaveRoom(socket, room_id);
+  console.log(`User ${socket.id} exited the collaboration`);
+};
+
 const handleDisconnect = (socket) => {
-  rooms.forEach((room, room_id) => {
-    if (room.has(socket.id)) {
-      room.delete(socket.id);
-      io.to(room_id).emit("remove-cursor", socket.id);
-      if (room.size === 0) {
-        rooms.delete(room_id);
-        console.log(`Room ${room_id} has been removed`);
-      }
-    }
-  });
+  rooms.forEach((room, room_id) => leaveRoom(socket, room_id));
   console.log(`User disconnected: ${socket.id}`);
 };
 
@@ -125,14 +137,11 @@ io.on("connection", (socket) => {
     );
   });
 
-  onEvent(socket, "exit-collaboration", ({ room_id }) => {
-    if (rooms.has(room_id)) {
-      const room = rooms.get(room_id);
-      const usersArray = Array.from(room).map(([id, name]) => id);
-      socket.emit("exit-collaboration", usersArray);
-      console.log(`User ${socket.id} exited the collaboration`);
-    }
-  });
+  // Music Blocks sends { room_id } from the toolbar, but only the room id from
+  // the Planet page, so accept both.
+  socket.on("exit-collaboration", (data) =>
+    handleExit(socket, data?.room_id ?? data)
+  );
 
   socket.on("disconnect", () => handleDisconnect(socket));
 });
