@@ -35,6 +35,13 @@ const io = new Server(server, {
 const rooms = new Map();
 
 const handleJoinRoom = (socket, { room_id, name }) => {
+  // Music Blocks supplies a single room ID from the collaboration URL.
+  // Reject invalid IDs before modifying either room membership or cursor state.
+  if (typeof room_id !== "string" || room_id.trim() === "") {
+    console.warn(`Ignored joinRoom with invalid room ID from ${socket.id}`);
+    return;
+  }
+
   socket.join(room_id);
 
   if (!rooms.has(room_id)) {
