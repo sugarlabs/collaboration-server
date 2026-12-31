@@ -28,9 +28,14 @@ app.get("/test", (req, res) => {
   res.json({ ok: true });
 });
 
+// Every change carries the whole project, pictures included, so allow more than
+// Socket.IO's default of 1 MB. A larger message closes the sender's connection.
+const MAX_MESSAGE_BYTES = Number(process.env.MAX_MESSAGE_BYTES) || 10e6;
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: "*", methods: ["GET", "POST"] },
+  maxHttpBufferSize: MAX_MESSAGE_BYTES,
 });
 const rooms = new Map();
 
