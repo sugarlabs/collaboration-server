@@ -10,6 +10,7 @@ services:
       - "8080:8080"
     volumes:
       - .:/usr/src/collaboration-server # update as per your local path
+      - /usr/src/collaboration-server/node_modules # keep the packages from the image
     environment:
       NODE_ENV: development
     command: ["npm", "run", "server"]
