@@ -50,5 +50,5 @@ export const startServer = async () => {
     }
   };
 
-  return { connect, join, stop };
+  return { port, connect, join, stop };
 };

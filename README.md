@@ -21,6 +21,13 @@
 5. Congrats! You socket server is running on PORT `8080`
 
 
+## Allowed origins
+
+By default, any website can connect. To limit this, set `ALLOWED_ORIGINS` to the
+addresses Music Blocks is served from, separated by commas and without spaces:
+
+`ALLOWED_ORIGINS=http://localhost:3000,https://musicblocks.sugarlabs.org`
+
 ## How to run the tests
 
 Run `npm install`, then `npm test`.
