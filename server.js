@@ -39,14 +39,14 @@ const io = new Server(server, {
 });
 const rooms = new Map();
 
-const handleJoinRoom = (socket, { room_id, name }) => {
-  // Music Blocks supplies a single room ID from the collaboration URL.
-  // Reject invalid IDs before modifying either room membership or cursor state.
-  if (typeof room_id !== "string" || room_id.trim() === "") {
-    console.warn(`Ignored joinRoom with invalid room ID from ${socket.id}`);
-    return;
-  }
+// Socket.IO reserves a private room for each socket, named after its ID.
+// Namespace external collaboration IDs before using them as internal room keys.
+const transportRoomId = (room_id) =>
+  typeof room_id === "string" && room_id.trim() !== ""
+    ? `collaboration:${room_id}`
+    : null;
 
+const handleJoinRoom = (socket, { room_id, name }) => {
   socket.join(room_id);
 
   if (!rooms.has(room_id)) {
@@ -107,7 +107,12 @@ const onEvent = (socket, event, handler) => {
       console.warn(`Ignored malformed "${event}" event from ${socket.id}`);
       return;
     }
-    handler(data);
+    const room_id = transportRoomId(data.room_id);
+    if (room_id === null) {
+      console.warn(`Ignored "${event}" with invalid room ID from ${socket.id}`);
+      return;
+    }
+    handler({ ...data, room_id });
   });
 };
 
@@ -151,9 +156,10 @@ io.on("connection", (socket) => {
 
   // Music Blocks sends { room_id } from the toolbar, but only the room id from
   // the Planet page, so accept both.
-  socket.on("exit-collaboration", (data) =>
-    handleExit(socket, data?.room_id ?? data)
-  );
+  socket.on("exit-collaboration", (data) => {
+    const room_id = transportRoomId(data?.room_id ?? data);
+    if (room_id !== null) handleExit(socket, room_id);
+  });
 
   socket.on("disconnect", () => handleDisconnect(socket));
 });
