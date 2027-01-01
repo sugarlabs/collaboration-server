@@ -38,6 +38,7 @@ const io = new Server(server, {
   maxHttpBufferSize: MAX_MESSAGE_BYTES,
 });
 const rooms = new Map();
+const MAX_NAME_LENGTH = 64;
 
 const handleJoinRoom = (socket, { room_id, name }) => {
   // Music Blocks supplies a single room ID from the collaboration URL.
@@ -47,6 +48,9 @@ const handleJoinRoom = (socket, { room_id, name }) => {
     return;
   }
 
+  const safeName =
+    typeof name === "string" ? name.trim().slice(0, MAX_NAME_LENGTH) : "";
+
   socket.join(room_id);
 
   if (!rooms.has(room_id)) {
@@ -54,14 +58,14 @@ const handleJoinRoom = (socket, { room_id, name }) => {
   }
 
   const room = rooms.get(room_id);
-  room.set(socket.id, name);
+  room.set(socket.id, safeName);
 
   socket.emit(
     "add-existing-names",
     Array.from(room).map(([id, name]) => ({ id, name }))
   );
 
-  socket.to(room_id).emit("add-new-name", { id: socket.id, name });
+  socket.to(room_id).emit("add-new-name", { id: socket.id, name: safeName });
 
   socket.emit(
     "existing-cursor",
