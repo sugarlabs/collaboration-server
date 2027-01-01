@@ -23,8 +23,9 @@
 
 ## Allowed origins
 
-By default, any website can connect. To limit this, set `ALLOWED_ORIGINS` to the
-addresses Music Blocks is served from, separated by commas and without spaces:
+By default, or with `*`, any website can connect. To limit this, set `ALLOWED_ORIGINS`
+to the addresses Music Blocks is served from, separated by commas. Leave out the `/`
+at the end of an address:
 
 `ALLOWED_ORIGINS=http://localhost:3000,https://musicblocks.sugarlabs.org`
 

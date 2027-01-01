@@ -9,9 +9,10 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 8080;
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(",")
-  : "*";
+const originList = (process.env.ALLOWED_ORIGINS || "*")
+  .split(",")
+  .map((origin) => origin.trim());
+const allowedOrigins = originList.includes("*") ? "*" : originList;
 
 // Log the middleware
 app.use(morgan("combined"));

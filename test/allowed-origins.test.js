@@ -31,7 +31,7 @@ const start = async (t, allowed) => {
 
 for (const transport of ["polling", "websocket"]) {
   test(`only listed origins connect (${transport})`, { timeout: 5000 }, async (t) => {
-    const port = await start(t, `${LISTED},https://second.example`);
+    const port = await start(t, `${LISTED}, https://second.example`);
     assert.equal(await canConnect(port, transport, LISTED), true);
     assert.equal(await canConnect(port, transport, "https://second.example"), true);
     assert.equal(await canConnect(port, transport, OTHER), false);
@@ -39,8 +39,10 @@ for (const transport of ["polling", "websocket"]) {
     assert.equal(await canConnect(port, transport), true);
   });
 
-  test(`any origin connects without a list (${transport})`, { timeout: 5000 }, async (t) => {
-    const port = await start(t, "");
-    assert.equal(await canConnect(port, transport, OTHER), true);
-  });
+  for (const setting of ["", "*"]) {
+    test(`any origin connects with "${setting}" (${transport})`, { timeout: 5000 }, async (t) => {
+      const port = await start(t, setting);
+      assert.equal(await canConnect(port, transport, OTHER), true);
+    });
+  }
 }
