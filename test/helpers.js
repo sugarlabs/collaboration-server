@@ -108,5 +108,5 @@ export const startServer = async ({
     await closed;
   };
 
-  return { connect, join, stop };
+  return { port, connect, join, stop };
 };

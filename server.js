@@ -36,6 +36,9 @@ const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: "*", methods: ["GET", "POST"] },
   maxHttpBufferSize: MAX_MESSAGE_BYTES,
+  // Projects are large but compress well, so others see a change sooner on a slow
+  // connection. Messages under 1 KB, like cursor moves, are sent as they are.
+  perMessageDeflate: { threshold: 1024 },
 });
 const rooms = new Map();
 
