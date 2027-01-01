@@ -30,7 +30,14 @@ app.get("/test", (req, res) => {
 
 // Every change carries the whole project, pictures included, so allow more than
 // Socket.IO's default of 1 MB. A larger message closes the sender's connection.
-const MAX_MESSAGE_BYTES = Number(process.env.MAX_MESSAGE_BYTES) || 10e6;
+const rawMaxMessageBytes = process.env.MAX_MESSAGE_BYTES;
+const parsedMaxMessageBytes = Number(rawMaxMessageBytes);
+const MAX_MESSAGE_BYTES =
+  rawMaxMessageBytes?.trim() &&
+  Number.isSafeInteger(parsedMaxMessageBytes) &&
+  parsedMaxMessageBytes > 0
+    ? parsedMaxMessageBytes
+    : 10e6;
 
 const server = http.createServer(app);
 const io = new Server(server, {
