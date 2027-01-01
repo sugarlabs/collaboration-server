@@ -54,7 +54,7 @@ Music Blocks and this server talk through these Socket.IO events. If you change 
 | `mouse-move` | `{ socket_id, x, y, scrollx, scrolly }` | The other users in the room |
 | The four project events above | `update` | The other users in the room |
 | `exit-collaboration` | `[id, ...]`, everyone in the room | The user who is leaving |
-| `remove-cursor` | `id` of the user who left | The users still in the room |
+| `remove-cursor` | `id` of the user who left or lost the connection | The users still in the room |
 
 Every `id` and `socket_id` is a Socket.IO socket id. "Everyone in the room" includes the user who gets the list.
 
