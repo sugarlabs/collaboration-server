@@ -86,8 +86,15 @@ const leaveRoom = (socket, room_id) => {
 };
 
 const handleExit = (socket, room_id) => {
+  if (typeof room_id !== "string" || room_id.trim() === "") return;
+
   const room = rooms.get(room_id);
-  if (!room) return;
+  if (!room?.has(socket.id)) {
+    // The client disconnects when it receives this event. An exit may arrive
+    // before a reconnect's joinRoom, or after the room has already been removed.
+    socket.emit("exit-collaboration", []);
+    return;
+  }
 
   socket.emit("exit-collaboration", Array.from(room.keys()));
   leaveRoom(socket, room_id);
