@@ -68,6 +68,13 @@ const handleJoinRoom = (socket, { room_id, name }) => {
     Array.from(room.keys()).map((id) => ({ id }))
   );
 
+  // The client needs the cursor ids before it can position them.
+  for (const id of room.keys()) {
+    if (id === socket.id) continue;
+    const position = io.sockets.sockets.get(id)?.data.positions.get(room_id);
+    if (position) socket.emit("mouse-move", position);
+  }
+
   socket.to(room_id).emit("new-cursor", { id: socket.id });
 
   console.log(`User ${socket.id} joined room ${room_id}`);
@@ -77,6 +84,7 @@ const leaveRoom = (socket, room_id) => {
   const room = rooms.get(room_id);
   if (!room?.delete(socket.id)) return;
 
+  socket.data.positions.delete(room_id);
   socket.leave(room_id);
   io.to(room_id).emit("remove-cursor", socket.id);
   if (room.size === 0) {
@@ -112,15 +120,24 @@ const onEvent = (socket, event, handler) => {
 };
 
 io.on("connection", (socket) => {
+  socket.data.positions = new Map();
   console.log(`[connection] connected with user: ${socket.id}`);
 
   onEvent(socket, "joinRoom", (data) => handleJoinRoom(socket, data));
 
   onEvent(socket, "mouse-move", (data) => {
     const { room_id, x, y, scrollx, scrolly } = data;
-    socket
-      .to(room_id)
-      .emit("mouse-move", { socket_id: socket.id, x, y, scrollx, scrolly });
+    const position = { socket_id: socket.id, x, y, scrollx, scrolly };
+    if (
+      rooms.get(room_id)?.has(socket.id) &&
+      Number.isFinite(x) &&
+      Number.isFinite(y) &&
+      (scrollx === undefined || Number.isFinite(scrollx)) &&
+      (scrolly === undefined || Number.isFinite(scrolly))
+    ) {
+      socket.data.positions.set(room_id, position);
+    }
+    socket.to(room_id).emit("mouse-move", position);
   });
 
   onEvent(socket, "new-block-added", (data) => {
