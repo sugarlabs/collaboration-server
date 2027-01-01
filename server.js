@@ -54,6 +54,8 @@ const handleJoinRoom = (socket, { room_id, name }) => {
   }
 
   const room = rooms.get(room_id);
+  const isNewMember = !room.has(socket.id);
+  const nameChanged = room.get(socket.id) !== name;
   room.set(socket.id, name);
 
   socket.emit(
@@ -61,16 +63,19 @@ const handleJoinRoom = (socket, { room_id, name }) => {
     Array.from(room).map(([id, name]) => ({ id, name }))
   );
 
-  socket.to(room_id).emit("add-new-name", { id: socket.id, name });
+  if (isNewMember || nameChanged) {
+    socket.to(room_id).emit("add-new-name", { id: socket.id, name });
+  }
 
   socket.emit(
     "existing-cursor",
     Array.from(room.keys()).map((id) => ({ id }))
   );
 
-  socket.to(room_id).emit("new-cursor", { id: socket.id });
-
-  console.log(`User ${socket.id} joined room ${room_id}`);
+  if (isNewMember) {
+    socket.to(room_id).emit("new-cursor", { id: socket.id });
+    console.log(`User ${socket.id} joined room ${room_id}`);
+  }
 };
 
 const leaveRoom = (socket, room_id) => {
