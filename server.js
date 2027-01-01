@@ -118,6 +118,7 @@ io.on("connection", (socket) => {
 
   onEvent(socket, "mouse-move", (data) => {
     const { room_id, x, y, scrollx, scrolly } = data;
+    if (!rooms.get(room_id)?.has(socket.id)) return;
     socket
       .to(room_id)
       .emit("mouse-move", { socket_id: socket.id, x, y, scrollx, scrolly });
