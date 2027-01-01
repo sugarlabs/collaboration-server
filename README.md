@@ -25,6 +25,10 @@
 
 Messages from a client can be up to 10 MB. To change the limit, set `MAX_MESSAGE_BYTES` (in bytes) in the environment or in a `.env` file.
 
+## How long a project is kept
+
+The server keeps the project of a room for 5 minutes after the last user leaves, so that reloading the page doesn't lose it. To change this, set `KEEP_PROJECT_MS` in milliseconds.
+
 ## How to run the tests
 
 Run `npm install`, then `npm test`.
