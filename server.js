@@ -38,6 +38,9 @@ const io = new Server(server, {
   maxHttpBufferSize: MAX_MESSAGE_BYTES,
 });
 const rooms = new Map();
+// The project of each room, kept as block id -> block. Two users who change
+// different blocks at the same time then both keep their work.
+const projectBlocks = new Map();
 
 const handleJoinRoom = (socket, { room_id, name }) => {
   // Music Blocks supplies a single room ID from the collaboration URL.
@@ -70,6 +73,11 @@ const handleJoinRoom = (socket, { room_id, name }) => {
 
   socket.to(room_id).emit("new-cursor", { id: socket.id });
 
+  socket.emit("project-state", {
+    blocks: Object.fromEntries(projectBlocks.get(room_id) ?? []),
+    users: room.size,
+  });
+
   console.log(`User ${socket.id} joined room ${room_id}`);
 };
 
@@ -81,6 +89,7 @@ const leaveRoom = (socket, room_id) => {
   io.to(room_id).emit("remove-cursor", socket.id);
   if (room.size === 0) {
     rooms.delete(room_id);
+    projectBlocks.delete(room_id);
     console.log(`Room ${room_id} has been removed`);
   }
 };
@@ -94,6 +103,25 @@ const handleExit = (socket, room_id) => {
   console.log(`User ${socket.id} exited the collaboration`);
 };
 
+// Save the blocks a user changed or removed and pass them on. Every user gets the
+// changes in the order they are saved here, so all of them end with the same project.
+const handleProjectChange = (socket, { room_id, set = {}, remove = [] }, saved) => {
+  if (!rooms.get(room_id)?.has(socket.id)) return;
+  if (typeof set !== "object" || set === null || !Array.isArray(remove)) return;
+
+  if (!projectBlocks.has(room_id)) {
+    projectBlocks.set(room_id, new Map());
+  }
+
+  const blocks = projectBlocks.get(room_id);
+  remove.forEach((id) => blocks.delete(id));
+  Object.entries(set).forEach(([id, block]) => blocks.set(id, block));
+
+  socket.to(room_id).emit("project-change", { set, remove });
+  // Tells the sender where its change falls among the changes of other users.
+  if (typeof saved === "function") saved();
+};
+
 const handleDisconnect = (socket) => {
   rooms.forEach((room, room_id) => leaveRoom(socket, room_id));
   console.log(`User disconnected: ${socket.id}`);
@@ -102,12 +130,12 @@ const handleDisconnect = (socket) => {
 // Register a handler that ignores events without an object payload. An error
 // thrown in a socket handler is uncaught, so it would stop the server for everyone.
 const onEvent = (socket, event, handler) => {
-  socket.on(event, (data) => {
+  socket.on(event, (data, reply) => {
     if (typeof data !== "object" || data === null) {
       console.warn(`Ignored malformed "${event}" event from ${socket.id}`);
       return;
     }
-    handler(data);
+    handler(data, reply);
   });
 };
 
@@ -148,6 +176,10 @@ io.on("connection", (socket) => {
       `User ${socket.id} changed the value of a block in room ${room_id}`
     );
   });
+
+  onEvent(socket, "project-change", (data, saved) =>
+    handleProjectChange(socket, data, saved)
+  );
 
   // Music Blocks sends { room_id } from the toolbar, but only the room id from
   // the Planet page, so accept both.
