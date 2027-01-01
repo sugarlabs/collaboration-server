@@ -38,6 +38,16 @@ const io = new Server(server, {
   maxHttpBufferSize: MAX_MESSAGE_BYTES,
 });
 const rooms = new Map();
+// The latest project of each room, sent to users who join later
+const projects = new Map();
+
+// Each of these events carries the whole project after the change
+const PROJECT_EVENTS = [
+  "new-block-added",
+  "new-block-deleted",
+  "block-moved/connected/disconnected",
+  "block-value-updated",
+];
 
 const handleJoinRoom = (socket, { room_id, name }) => {
   // Music Blocks supplies a single room ID from the collaboration URL.
@@ -70,6 +80,11 @@ const handleJoinRoom = (socket, { room_id, name }) => {
 
   socket.to(room_id).emit("new-cursor", { id: socket.id });
 
+  // Clients render the project from any project event, so no new event is needed
+  if (projects.has(room_id)) {
+    socket.emit("new-block-added", projects.get(room_id));
+  }
+
   console.log(`User ${socket.id} joined room ${room_id}`);
 };
 
@@ -81,6 +96,7 @@ const leaveRoom = (socket, room_id) => {
   io.to(room_id).emit("remove-cursor", socket.id);
   if (room.size === 0) {
     rooms.delete(room_id);
+    projects.delete(room_id);
     console.log(`Room ${room_id} has been removed`);
   }
 };
@@ -123,30 +139,15 @@ io.on("connection", (socket) => {
       .emit("mouse-move", { socket_id: socket.id, x, y, scrollx, scrolly });
   });
 
-  onEvent(socket, "new-block-added", (data) => {
-    const { room_id, update } = data;
-    socket.to(room_id).emit("new-block-added", update);
-    console.log(`User ${socket.id} sent the changes in room ${room_id}`);
-  });
-
-  onEvent(socket, "new-block-deleted", (data) => {
-    const { room_id, update } = data;
-    socket.to(room_id).emit("new-block-deleted", update);
-    console.log(`User ${socket.id} deleted the block in room ${room_id}`);
-  });
-
-  onEvent(socket, "block-moved/connected/disconnected", (data) => {
-    const { room_id, update } = data;
-    socket.to(room_id).emit("block-moved/connected/disconnected", update);
-    console.log(`User ${socket.id} changed the block in room ${room_id}`);
-  });
-
-  onEvent(socket, "block-value-updated", (data) => {
-    const { room_id, update } = data;
-    socket.to(room_id).emit("block-value-updated", update);
-    console.log(
-      `User ${socket.id} changed the value of a block in room ${room_id}`
-    );
+  PROJECT_EVENTS.forEach((event) => {
+    onEvent(socket, event, ({ room_id, update }) => {
+      // Only users in a room can change its project. Passing on a change that is not
+      // kept would give the users in the room a different project than late joiners.
+      if (!rooms.get(room_id)?.has(socket.id)) return;
+      projects.set(room_id, update);
+      socket.to(room_id).emit(event, update);
+      console.log(`User ${socket.id} sent "${event}" in room ${room_id}`);
+    });
   });
 
   // Music Blocks sends { room_id } from the toolbar, but only the room id from
