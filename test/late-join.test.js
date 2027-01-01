@@ -35,9 +35,13 @@ for (const event of PROJECT_EVENTS) {
     const alice = await server.join("room", "Alice");
     const bob = await server.join("room", "Bob");
 
+    // Listen all the time, because both changes can arrive together
+    const latest = new Promise((resolve) =>
+      bob.on(event, (update) => update === "latest project" && resolve())
+    );
     alice.emit("new-block-added", { room_id: "room", update: "old project" });
     alice.emit(event, { room_id: "room", update: "latest project" });
-    while ((await once(bob, event))[0] !== "latest project");
+    await latest;
 
     assert.deepEqual(await projectsOnJoin(server, "room"), ["latest project"]);
   });
