@@ -41,6 +41,10 @@ const rooms = new Map();
 // The project of each room, kept as block id -> block. Two users who change
 // different blocks at the same time then both keep their work.
 const projectBlocks = new Map();
+// Keep the project for a while after the last user leaves, because reloading the
+// page also leaves the room.
+const KEEP_PROJECT_MS = Number(process.env.KEEP_PROJECT_MS) || 5 * 60 * 1000;
+const forgetTimers = new Map();
 
 const handleJoinRoom = (socket, { room_id, name }) => {
   // Music Blocks supplies a single room ID from the collaboration URL.
@@ -58,6 +62,8 @@ const handleJoinRoom = (socket, { room_id, name }) => {
 
   const room = rooms.get(room_id);
   room.set(socket.id, name);
+  clearTimeout(forgetTimers.get(room_id));
+  forgetTimers.delete(room_id);
 
   socket.emit(
     "add-existing-names",
@@ -89,7 +95,13 @@ const leaveRoom = (socket, room_id) => {
   io.to(room_id).emit("remove-cursor", socket.id);
   if (room.size === 0) {
     rooms.delete(room_id);
-    projectBlocks.delete(room_id);
+    if (projectBlocks.has(room_id)) {
+      const forget = () => {
+        projectBlocks.delete(room_id);
+        forgetTimers.delete(room_id);
+      };
+      forgetTimers.set(room_id, setTimeout(forget, KEEP_PROJECT_MS));
+    }
     console.log(`Room ${room_id} has been removed`);
   }
 };
@@ -107,7 +119,8 @@ const handleExit = (socket, room_id) => {
 // changes in the order they are saved here, so all of them end with the same project.
 const handleProjectChange = (socket, { room_id, set = {}, remove = [] }, saved) => {
   if (!rooms.get(room_id)?.has(socket.id)) return;
-  if (typeof set !== "object" || set === null || !Array.isArray(remove)) return;
+  if (typeof set !== "object" || set === null || Array.isArray(set)) return;
+  if (!Array.isArray(remove)) return;
 
   if (!projectBlocks.has(room_id)) {
     projectBlocks.set(room_id, new Map());

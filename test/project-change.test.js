@@ -74,13 +74,43 @@ test("removed blocks are gone for users who join later", async (t) => {
   assert.deepEqual(await stateOnJoin(server), { blocks: { b: 2 }, users: 2 });
 });
 
-test("the project is forgotten when the last user leaves", async (t) => {
+test("the last user gets the project back after reloading the page", async (t) => {
+  const server = await start(t);
+  const alice = await server.join("room", "Alice");
+
+  await change(alice, { a: 1 });
+  alice.disconnect();
+  // Give the server time to notice that Alice has left.
+  await new Promise((resolve) => setTimeout(resolve, 200));
+
+  assert.deepEqual(await stateOnJoin(server), { blocks: { a: 1 }, users: 1 });
+});
+
+test("the project is kept when a user comes back in time", async (t) => {
+  process.env.KEEP_PROJECT_MS = "300";
+  t.after(() => delete process.env.KEEP_PROJECT_MS);
+  const server = await start(t);
+  const alice = await server.join("room", "Alice");
+  await change(alice, { a: 1 });
+
+  // Coming back in time stops the clock.
+  alice.emit("exit-collaboration", { room_id: "room" });
+  await once(alice, "exit-collaboration");
+  await server.join("room", "Bob");
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.deepEqual((await stateOnJoin(server)).blocks, { a: 1 });
+});
+
+test("the project is forgotten when the room stays empty", async (t) => {
+  process.env.KEEP_PROJECT_MS = "100";
+  t.after(() => delete process.env.KEEP_PROJECT_MS);
   const server = await start(t);
   const alice = await server.join("room", "Alice");
 
   await change(alice, { a: 1 });
   alice.emit("exit-collaboration", { room_id: "room" });
   await once(alice, "exit-collaboration");
+  await new Promise((resolve) => setTimeout(resolve, 500));
 
   assert.deepEqual(await stateOnJoin(server), { blocks: {}, users: 1 });
 });
@@ -101,7 +131,7 @@ test("malformed changes are ignored", async (t) => {
   const alice = await server.join("room", "Alice");
 
   await change(alice, { a: 1 });
-  const bad = [{ set: null }, { set: "x" }, { remove: "a" }, { remove: null }, { set: 5 }];
+  const bad = [{ set: ["x"] }, { set: null }, { set: "x" }, { remove: "a" }, { remove: null }, { set: 5 }];
   bad.forEach((data) => alice.emit("project-change", { room_id: "room", ...data }));
   alice.emit("project-change", { room_id: "room", set: { b: 2 } }, "not a function");
   await change(alice, { c: 3 });
