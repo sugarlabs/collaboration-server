@@ -28,6 +28,10 @@ addresses Music Blocks is served from, separated by commas and without spaces:
 
 `ALLOWED_ORIGINS=http://localhost:3000,https://musicblocks.sugarlabs.org`
 
+## Message size limit
+
+Messages from a client can be up to 10 MB. To change the limit, set `MAX_MESSAGE_BYTES` (in bytes) in the environment or in a `.env` file.
+
 ## How to run the tests
 
 Run `npm install`, then `npm test`.

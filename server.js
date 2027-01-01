@@ -29,6 +29,10 @@ app.get("/test", (req, res) => {
   res.json({ ok: true });
 });
 
+// Every change carries the whole project, pictures included, so allow more than
+// Socket.IO's default of 1 MB. A larger message closes the sender's connection.
+const MAX_MESSAGE_BYTES = Number(process.env.MAX_MESSAGE_BYTES) || 10e6;
+
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: allowedOrigins, methods: ["GET", "POST"] },
@@ -38,10 +42,18 @@ const io = new Server(server, {
       null,
       allowedOrigins === "*" || !origin || allowedOrigins.includes(origin)
     ),
+  maxHttpBufferSize: MAX_MESSAGE_BYTES,
 });
 const rooms = new Map();
 
 const handleJoinRoom = (socket, { room_id, name }) => {
+  // Music Blocks supplies a single room ID from the collaboration URL.
+  // Reject invalid IDs before modifying either room membership or cursor state.
+  if (typeof room_id !== "string" || room_id.trim() === "") {
+    console.warn(`Ignored joinRoom with invalid room ID from ${socket.id}`);
+    return;
+  }
+
   socket.join(room_id);
 
   if (!rooms.has(room_id)) {
@@ -68,17 +80,29 @@ const handleJoinRoom = (socket, { room_id, name }) => {
   console.log(`User ${socket.id} joined room ${room_id}`);
 };
 
+const leaveRoom = (socket, room_id) => {
+  const room = rooms.get(room_id);
+  if (!room?.delete(socket.id)) return;
+
+  socket.leave(room_id);
+  io.to(room_id).emit("remove-cursor", socket.id);
+  if (room.size === 0) {
+    rooms.delete(room_id);
+    console.log(`Room ${room_id} has been removed`);
+  }
+};
+
+const handleExit = (socket, room_id) => {
+  const room = rooms.get(room_id);
+  if (!room) return;
+
+  socket.emit("exit-collaboration", Array.from(room.keys()));
+  leaveRoom(socket, room_id);
+  console.log(`User ${socket.id} exited the collaboration`);
+};
+
 const handleDisconnect = (socket) => {
-  rooms.forEach((room, room_id) => {
-    if (room.has(socket.id)) {
-      room.delete(socket.id);
-      io.to(room_id).emit("remove-cursor", socket.id);
-      if (room.size === 0) {
-        rooms.delete(room_id);
-        console.log(`Room ${room_id} has been removed`);
-      }
-    }
-  });
+  rooms.forEach((room, room_id) => leaveRoom(socket, room_id));
   console.log(`User disconnected: ${socket.id}`);
 };
 
@@ -132,14 +156,11 @@ io.on("connection", (socket) => {
     );
   });
 
-  onEvent(socket, "exit-collaboration", ({ room_id }) => {
-    if (rooms.has(room_id)) {
-      const room = rooms.get(room_id);
-      const usersArray = Array.from(room).map(([id, name]) => id);
-      socket.emit("exit-collaboration", usersArray);
-      console.log(`User ${socket.id} exited the collaboration`);
-    }
-  });
+  // Music Blocks sends { room_id } from the toolbar, but only the room id from
+  // the Planet page, so accept both.
+  socket.on("exit-collaboration", (data) =>
+    handleExit(socket, data?.room_id ?? data)
+  );
 
   socket.on("disconnect", () => handleDisconnect(socket));
 });

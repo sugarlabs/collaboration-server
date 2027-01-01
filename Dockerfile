@@ -1,13 +1,13 @@
-FROM node:21.6.0-alpine
+FROM node:22-alpine
 
 WORKDIR /usr/src/collaboration-server
 
 COPY package*.json ./
 
-RUN npm install
+RUN npm ci --omit=dev
 
 COPY . .
 
 EXPOSE 8080
 
-CMD ["npm", "run", "server"]
+CMD ["node", "server.js"]
