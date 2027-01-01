@@ -9,15 +9,17 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+const originList = (process.env.ALLOWED_ORIGINS || "*")
+  .split(",")
+  .map((origin) => origin.trim());
+const allowedOrigins = originList.includes("*") ? "*" : originList;
 
 // Log the middleware
 app.use(morgan("combined"));
 
 app.use(
   cors({
-    origin: process.env.ALLOWED_ORIGINS
-      ? process.env.ALLOWED_ORIGINS.split(",")
-      : "*",
+    origin: allowedOrigins,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type"],
   })
@@ -34,7 +36,13 @@ const MAX_MESSAGE_BYTES = Number(process.env.MAX_MESSAGE_BYTES) || 10e6;
 
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: "*", methods: ["GET", "POST"] },
+  cors: { origin: allowedOrigins, methods: ["GET", "POST"] },
+  // Browsers do not apply CORS to WebSocket, so check the origin here too.
+  allowRequest: ({ headers: { origin } }, callback) =>
+    callback(
+      null,
+      allowedOrigins === "*" || !origin || allowedOrigins.includes(origin)
+    ),
   maxHttpBufferSize: MAX_MESSAGE_BYTES,
 });
 const rooms = new Map();

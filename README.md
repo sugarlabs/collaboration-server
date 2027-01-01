@@ -21,6 +21,14 @@
 5. Congrats! You socket server is running on PORT `8080`
 
 
+## Allowed origins
+
+By default, or with `*`, any website can connect. To limit this, set `ALLOWED_ORIGINS`
+to the addresses Music Blocks is served from, separated by commas. Leave out the `/`
+at the end of an address:
+
+`ALLOWED_ORIGINS=http://localhost:3000,https://musicblocks.sugarlabs.org`
+
 ## Message size limit
 
 Messages from a client can be up to 10 MB. To change the limit, set `MAX_MESSAGE_BYTES` (in bytes) in the environment or in a `.env` file.
