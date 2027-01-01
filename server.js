@@ -161,3 +161,9 @@ io.on("connection", (socket) => {
 server.listen(PORT, () => {
   console.log(`Server's up and running on port ${PORT} `);
 });
+
+// A container's first process gets no default action for these signals, so
+// without a handler `docker stop` waits out its timeout and then kills the server.
+["SIGTERM", "SIGINT"].forEach((signal) =>
+  process.on(signal, () => process.exit(0))
+);
