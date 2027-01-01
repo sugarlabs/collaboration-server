@@ -17,9 +17,12 @@
 1. First either download this repo or Clone it locally.
 2. cd into the repo ( make sure you are in the `collaboration-server` repo )
 3. run `docker build -t collaboration-server .` in the root folder.
-4. Once the build process is completed, run `docker-compose up` in the root folder.
-5. Congrats! You socket server is running on PORT `8080`
+4. Once the build process is completed, run `docker compose up` in the root folder.
+5. Open http://localhost:8080/test. You should see `{"ok":true}`.
 
+To use a different host port, set `PORT=9090` in the project's `.env` file
+and run `docker compose up` again. Open http://localhost:9090/test to check
+the connection. The server still listens on port 8080 inside the container.
 
 ## Message size limit
 
