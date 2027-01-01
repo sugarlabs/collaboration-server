@@ -42,3 +42,35 @@ for (const [description, payload] of Object.entries(PAYLOADS)) {
     }
   );
 }
+
+test(
+  "disconnect removes the cursor from every joined room",
+  { timeout: 5000 },
+  async (t) => {
+    const server = await startServer();
+    t.after(server.stop);
+    const alice = await server.join("first", "Alice");
+    const bob = await server.join("second", "Bob");
+    const carol = await server.join("first", "Carol");
+    const carolId = carol.id;
+
+    carol.emit("joinRoom", { room_id: "second", name: "Carol" });
+    await once(carol, "existing-cursor");
+
+    const first = once(alice, "remove-cursor");
+    const second = once(bob, "remove-cursor");
+    carol.disconnect();
+    assert.deepEqual(await first, [carolId]);
+    assert.deepEqual(await second, [carolId]);
+
+    for (const [room_id, remaining] of [
+      ["first", alice],
+      ["second", bob],
+    ]) {
+      const newcomer = await server.connect();
+      newcomer.emit("joinRoom", { room_id, name: "Dave" });
+      const [cursors] = await once(newcomer, "existing-cursor");
+      assert.deepEqual(cursors, [{ id: remaining.id }, { id: newcomer.id }]);
+    }
+  }
+);

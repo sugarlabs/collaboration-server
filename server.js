@@ -95,7 +95,7 @@ const handleExit = (socket, room_id) => {
 };
 
 const handleDisconnect = (socket) => {
-  rooms.forEach((room, room_id) => leaveRoom(socket, room_id));
+  for (const room_id of socket.rooms) leaveRoom(socket, room_id);
   console.log(`User disconnected: ${socket.id}`);
 };
 
@@ -155,7 +155,8 @@ io.on("connection", (socket) => {
     handleExit(socket, data?.room_id ?? data)
   );
 
-  socket.on("disconnect", () => handleDisconnect(socket));
+  // Socket.IO clears socket.rooms before the disconnect event.
+  socket.on("disconnecting", () => handleDisconnect(socket));
 });
 
 server.listen(PORT, () => {
